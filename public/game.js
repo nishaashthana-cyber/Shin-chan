@@ -9,6 +9,7 @@
     OFFLINE_BEST: 'chocobi_hop_v1_best',
     MUTED: 'chocobi_hop_v1_muted',
     DPAD: 'chocobi_hop_v1_dpad',
+    THEME: 'chocobi_hop_v1_theme',
   };
 
   const FIREBASE_CONFIG = {
@@ -100,6 +101,25 @@
       } catch {
         // Ignore
       }
+    },
+
+    getTheme() {
+      try {
+        const t = localStorage.getItem(STORAGE_KEYS.THEME);
+        return t === 'day' ? 'day' : 'night';
+      } catch {
+        return 'night';
+      }
+    },
+
+    setTheme(theme) {
+      const clean = theme === 'day' ? 'day' : 'night';
+      try {
+        localStorage.setItem(STORAGE_KEYS.THEME, clean);
+      } catch {
+        // Ignore
+      }
+      return clean;
     },
   };
 
@@ -652,9 +672,43 @@
           gravity: 260,
           size: 2.5 + Math.random() * 3.5,
           color: colors[i % colors.length],
+          shape: 'circle',
+          rot: 0,
+          rotSpeed: 0,
           life: 0.45 + Math.random() * 0.35,
           maxLife: 0.8,
         });
+      }
+    }
+
+    spawnCelebration(width, height) {
+      const palette = ['#ffd43b', '#ff4fa3', '#2cf5ff', '#3dff8b', '#ffffff', '#ff922b'];
+      const origins = [
+        [width * 0.28, height * 0.36],
+        [width * 0.72, height * 0.36],
+        [width * 0.5, height * 0.25],
+      ];
+      for (const [ox, oy] of origins) {
+        const count = 26;
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+          const speed = 90 + Math.random() * 190;
+          const life = 1.2 + Math.random() * 0.9;
+          this.particles.push({
+            x: ox,
+            y: oy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 85,
+            gravity: 190,
+            size: 4 + Math.random() * 4,
+            color: palette[(i + Math.floor(Math.random() * palette.length)) % palette.length],
+            shape: i % 3 === 0 ? 'star' : 'confetti',
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 10,
+            life,
+            maxLife: life,
+          });
+        }
       }
     }
 
@@ -684,6 +738,7 @@
         p.vy += p.gravity * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
+        if (p.rotSpeed) p.rot += p.rotSpeed * dt;
       }
 
       for (let i = this.popups.length - 1; i >= 0; i--) {
@@ -699,13 +754,33 @@
 
     draw(ctx) {
       for (const p of this.particles) {
-        const alpha = Math.max(0, p.life / p.maxLife);
+        const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife * 0.45)));
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.translate(p.x, p.y);
+        if (p.rot) ctx.rotate(p.rot);
+
+        if (p.shape === 'confetti') {
+          ctx.fillRect(-p.size * 0.7, -p.size * 0.35, p.size * 1.4, p.size * 0.7);
+        } else if (p.shape === 'star') {
+          const r = p.size * 0.95;
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.lineTo(r * 0.35, -r * 0.35);
+          ctx.lineTo(r, 0);
+          ctx.lineTo(r * 0.35, r * 0.35);
+          ctx.lineTo(0, r);
+          ctx.lineTo(-r * 0.35, r * 0.35);
+          ctx.lineTo(-r, 0);
+          ctx.lineTo(-r * 0.35, -r * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -742,8 +817,69 @@
     return stars;
   }
 
-  function drawBackground(ctx, width, height, time, stars) {
-    // Deep arcade cosmic gradient
+  function drawBackground(ctx, width, height, time, stars, theme = 'night') {
+    if (theme === 'day') {
+      // Sunny Kasukabe daytime sky gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, '#4bbcf5');
+      grad.addColorStop(0.58, '#a6e4ff');
+      grad.addColorStop(1, '#fff3c4');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Glowing golden sun
+      const sunX = width * 0.84;
+      const sunY = height * 0.16;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 54);
+      sunGlow.addColorStop(0, '#fff9db');
+      sunGlow.addColorStop(0.45, '#ffd43b');
+      sunGlow.addColorStop(1, 'rgba(255, 212, 59, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 54, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gentle drifting cartoon clouds
+      const clouds = [
+        { baseX: 0.14, y: 0.18, s: 1.0, speed: 7 },
+        { baseX: 0.48, y: 0.13, s: 0.85, speed: 5 },
+        { baseX: 0.72, y: 0.28, s: 1.1, speed: 6 },
+      ];
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      for (const cl of clouds) {
+        const cx = ((cl.baseX * width + time * cl.speed) % (width + 160)) - 80;
+        const cy = cl.y * height;
+        const s = cl.s;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 18 * s, cy - 6 * s, 22 * s, 0, Math.PI * 2);
+        ctx.arc(cx + 38 * s, cy, 16 * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Soft sunlit horizon grid
+      ctx.save();
+      ctx.strokeStyle = 'rgba(11, 111, 164, 0.12)';
+      ctx.lineWidth = 1;
+      const horizonY = height * 0.72;
+      for (let i = 0; i < 6; i++) {
+        const y = horizonY + Math.pow(i / 5, 1.7) * (height - horizonY);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+      for (let i = -6; i <= 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(width * 0.5 + i * 32, horizonY);
+        ctx.lineTo(width * 0.5 + i * 160, height);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Deep arcade cosmic night gradient
     const grad = ctx.createLinearGradient(0, 0, 0, height);
     grad.addColorStop(0, '#0a0d22');
     grad.addColorStop(0.55, '#141942');
@@ -1409,6 +1545,7 @@
     lives: document.getElementById('hud-lives'),
     playerTag: document.getElementById('hud-player-tag'),
     medalTag: document.getElementById('hud-medal-tag'),
+    btnTheme: document.getElementById('btn-theme-toggle'),
     btnDpad: document.getElementById('btn-dpad-toggle'),
     btnMute: document.getElementById('btn-mute'),
     btnLeaderboardToggle: document.getElementById('btn-leaderboard-toggle'),
@@ -1473,6 +1610,9 @@
     highestMedalInRun: null,
     tileFlashes: new Map(), // "r,c" -> alpha
     dpadVisible: LocalPrefsStore.getFlag(STORAGE_KEYS.DPAD, isCoarsePointer),
+    theme: LocalPrefsStore.getTheme(),
+    runStartBest: 0,
+    celebratedNewBest: false,
     player: {
       r: 3,
       c: 3,
@@ -1600,10 +1740,13 @@
       const medal = getMedalForScore(entry.bestScore);
       const medalLabel = medal ? `${medal.icon} ${medal.name}` : 'No Medal';
       const isSelf = cloudService.uid && entry.uid === cloudService.uid;
+      const topClass = idx === 0 ? ' top-1' : idx === 1 ? ' top-2' : idx === 2 ? ' top-3' : '';
+      const rankBadge =
+        idx === 0 ? '🥇 #1' : idx === 1 ? '🥈 #2' : idx === 2 ? '🥉 #3' : `#${idx + 1}`;
       const li = document.createElement('li');
-      li.className = `leaderboard-row${idx === 0 ? ' top-1' : ''}${isSelf ? ' is-self' : ''}`;
+      li.className = `leaderboard-row${topClass}${isSelf ? ' is-self' : ''}`;
       li.innerHTML = `
-        <span class="lb-rank">#${idx + 1}</span>
+        <span class="lb-rank">${rankBadge}</span>
         <div>
           <span class="lb-name">${escapeHtml(entry.playerName)}${isSelf ? ' (YOU)' : ''}</span>
           <span class="lb-meta">${escapeHtml(medalLabel)}</span>
@@ -1643,6 +1786,13 @@
   }
 
   function syncToggleButtons() {
+    const isDay = state.theme === 'day';
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('theme-day', isDay);
+    }
+    dom.btnTheme.setAttribute('aria-pressed', String(isDay));
+    dom.btnTheme.textContent = isDay ? '☀️ DAY' : '🌙 NIGHT';
+
     dom.btnMute.setAttribute('aria-pressed', String(audio.muted));
     dom.btnMute.textContent = audio.muted ? '🔇 MUTE' : '🔊 SFX';
 
@@ -1688,6 +1838,8 @@
     state.score = 0;
     state.lives = 3;
     state.highestMedalInRun = null;
+    state.runStartBest = cloudService.getPersonalBest();
+    state.celebratedNewBest = false;
 
     dom.startOverlay.classList.add('hidden');
     dom.clearOverlay.classList.add('hidden');
@@ -1700,9 +1852,23 @@
     syncHud();
   }
 
+  function triggerPersonalBestCelebration() {
+    if (state.celebratedNewBest) return;
+    state.celebratedNewBest = true;
+    effects.spawnCelebration(state.metrics.width, state.metrics.height);
+    audio.playMilestone();
+    const pos = isoToScreen(state.player.r, state.player.c);
+    effects.spawnPopup(pos.x, pos.y - 68, '★ NEW PERSONAL BEST! ★', '#ffd43b');
+  }
+
   function addScore(points) {
     if (points <= 0) return;
     state.score += points;
+
+    if (state.runStartBest > 0 && state.score > state.runStartBest && !state.celebratedNewBest) {
+      triggerPersonalBestCelebration();
+    }
+
     const medal = getMedalForScore(state.score);
     if (medal && (!state.highestMedalInRun || medal.score > state.highestMedalInRun.score)) {
       state.highestMedalInRun = medal;
@@ -1836,6 +2002,10 @@
     dom.gameoverScore.textContent = currentScore.toLocaleString();
     dom.gameoverNewBest.classList.toggle('hidden', !optimisticNewBest);
 
+    if (optimisticNewBest) {
+      triggerPersonalBestCelebration();
+    }
+
     dom.gameoverOverlay.classList.remove('hidden');
 
     cloudService
@@ -1843,6 +2013,9 @@
       .then((result) => {
         if (state.mode === 'GAME_OVER') {
           dom.gameoverNewBest.classList.toggle('hidden', !result.isNewBest || currentScore === 0);
+        }
+        if (result.isNewBest && currentScore > 0) {
+          triggerPersonalBestCelebration();
         }
         renderLeaderboardAndMilestones();
         syncHud();
@@ -2092,7 +2265,7 @@
 
   function render() {
     const { width, height, tileW, tileH, depth } = state.metrics;
-    drawBackground(ctx, width, height, state.elapsed, stars);
+    drawBackground(ctx, width, height, state.elapsed, stars, state.theme);
 
     const lvl = state.level;
     if (!lvl) return;
@@ -2314,6 +2487,11 @@
   });
 
   dom.btnRestartHud.addEventListener('click', startNewRun);
+
+  dom.btnTheme.addEventListener('click', () => {
+    state.theme = LocalPrefsStore.setTheme(state.theme === 'day' ? 'night' : 'day');
+    syncToggleButtons();
+  });
 
   dom.btnMute.addEventListener('click', () => {
     audio.setMuted(!audio.muted);
