@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <title>Chocobi Hop! — 2.5D Isometric Arcade</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="crt-scanlines" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Arcade HUD Bar -->
+    <header class="hud-bar">
+      <div class="hud-brand">
+        <span class="brand-badge">2.5D</span>
+        <div class="brand-titles">
+          <h1>CHOCOBI HOP!</h1>
+          <span class="brand-sub">Action-Mask Warp Arcade</span>
+        </div>
+      </div>
+
+      <div class="hud-stats" role="status" aria-live="polite">
+        <div class="stat-pill">
+          <span class="stat-label">STAGE</span>
+          <span class="stat-value" id="hud-stage">1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-value accent-gold" id="hud-score">0</span>
+        </div>
+        <div class="stat-pill hide-xs">
+          <span class="stat-label">BEST</span>
+          <span class="stat-value accent-cyan" id="hud-best">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">CHOCOBI</span>
+          <span class="stat-value accent-pink" id="hud-chocobi">0/5</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">CARRY</span>
+          <span class="stat-value accent-green" id="hud-carry">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">TIME</span>
+          <span class="stat-value" id="hud-time">60</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">LIVES</span>
+          <span class="stat-value" id="hud-lives">♥♥♥</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <span class="cloud-badge offline" id="hud-cloud-status" title="Firebase connection status">
+          OFFLINE
+        </span>
+        <button
+          type="button"
+          class="hud-btn"
+          id="btn-dpad-toggle"
+          title="Toggle on-screen directional pad"
+          aria-pressed="false"
+        >
+          D-PAD
+        </button>
+        <button
+          type="button"
+          class="hud-btn"
+          id="btn-mute"
+          title="Toggle sound effects"
+          aria-pressed="false"
+        >
+          🔊 SFX
+        </button>
+        <button
+          type="button"
+          class="hud-btn"
+          id="btn-leaderboard-toggle"
+          title="Open global leaderboard"
+        >
+          🏆 TOP 10
+        </button>
+        <button
+          type="button"
+          class="hud-btn danger"
+          id="btn-restart-hud"
+          title="Restart run"
+        >
+          ↻
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Playfield + Local Leaderboard Sidebar -->
+    <main class="main-layout">
+      <section class="stage-wrapper" id="stage-wrapper">
+        <canvas id="game-canvas" aria-label="Chocobi Hop 2.5D Isometric Game Board"></canvas>
+
+        <!-- Compact floating medal & player indicator -->
+        <div class="stage-badge-row">
+          <span class="player-tag" id="hud-player-tag">PLAYER: SHIN</span>
+          <span class="medal-tag" id="hud-medal-tag">NO MEDAL</span>
+        </div>
+
+        <!-- Optional On-Screen Isometric D-Pad -->
+        <div class="dpad-container hidden" id="mobile-dpad" aria-label="Directional Pad">
+          <div class="dpad-diamond">
+            <button type="button" class="dpad-btn dpad-nw" data-dir="NW" aria-label="Hop Up-Left">
+              <span>↖</span>
+            </button>
+            <button type="button" class="dpad-btn dpad-ne" data-dir="NE" aria-label="Hop Up-Right">
+              <span>↗</span>
+            </button>
+            <button type="button" class="dpad-btn dpad-sw" data-dir="SW" aria-label="Hop Down-Left">
+              <span>↙</span>
+            </button>
+            <button type="button" class="dpad-btn dpad-se" data-dir="SE" aria-label="Hop Down-Right">
+              <span>↘</span>
+            </button>
+            <div class="dpad-center-dot" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- Start / Nickname Entry Overlay -->
+        <div class="overlay-backdrop" id="start-overlay">
+          <div class="arcade-modal">
+            <div class="modal-kicker">RETRO ISOMETRIC ARCADE</div>
+            <h2 class="modal-title">CHOCOBI HOP!</h2>
+            <p class="modal-desc">
+              Hop across the floating neon grid, grab glowing <strong>Chocobi</strong> boxes,
+              and return them to the central <strong>Action-Mask Portal</strong>!
+            </p>
+
+            <div class="legend-grid">
+              <div class="legend-item">
+                <span class="legend-icon chocobi-icon">⬡</span>
+                <span>Collect Chocobi (+100)</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-icon portal-icon">✦</span>
+                <span>Deposit at Portal (+150+)</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-icon pepper-icon">🫑</span>
+                <span>Dodge Bell-Peppers</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-icon spike-icon">▲</span>
+                <span>Avoid Spikes &amp; Edges</span>
+              </div>
+            </div>
+
+            <form id="start-form" class="nickname-form">
+              <label for="nickname-input" class="input-label">ARCADE NICKNAME (SAVED LOCALLY)</label>
+              <div class="input-row">
+                <input
+                  type="text"
+                  id="nickname-input"
+                  maxlength="12"
+                  placeholder="SHINCHAN"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button type="submit" class="primary-btn" id="btn-start-game">
+                  PLAY NOW ▶
+                </button>
+              </div>
+            </form>
+
+            <div class="personal-summary" id="start-personal-summary">
+              <span>PERSONAL BEST: <strong id="start-best-score">0</strong></span>
+              <span>HIGHEST MEDAL: <strong id="start-best-medal">NONE</strong></span>
+            </div>
+
+            <div class="controls-hint">
+              <strong>Laptop:</strong> Arrow Keys or WASD &nbsp;|&nbsp;
+              <strong>Mobile:</strong> Swipe anywhere or toggle D-PAD
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage Clear Overlay -->
+        <div class="overlay-backdrop hidden" id="stage-clear-overlay">
+          <div class="arcade-modal modal-compact">
+            <div class="modal-kicker accent-cyan">WARP COMPLETE!</div>
+            <h2 class="modal-title" id="clear-title">STAGE 1 CLEARED!</h2>
+            <div class="breakdown-list">
+              <div class="breakdown-row">
+                <span>Stage Clear Bonus</span>
+                <strong id="clear-stage-bonus">+300</strong>
+              </div>
+              <div class="breakdown-row">
+                <span>Time Remaining Bonus</span>
+                <strong id="clear-time-bonus">+0</strong>
+              </div>
+              <div class="breakdown-row total">
+                <span>Current Score</span>
+                <strong id="clear-total-score">0</strong>
+              </div>
+            </div>
+            <div class="medal-unlock-banner hidden" id="clear-medal-banner"></div>
+            <button type="button" class="primary-btn full-width" id="btn-next-stage">
+              NEXT STAGE ▶
+            </button>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div class="overlay-backdrop hidden" id="gameover-overlay">
+          <div class="arcade-modal modal-compact">
+            <div class="modal-kicker accent-pink" id="gameover-reason">OUT OF LIVES!</div>
+            <h2 class="modal-title">GAME OVER</h2>
+
+            <div class="new-best-banner hidden" id="gameover-new-best">
+              ★ NEW PERSONAL BEST! ★
+            </div>
+
+            <div class="breakdown-list">
+              <div class="breakdown-row">
+                <span>Player</span>
+                <strong id="gameover-player">SHIN</strong>
+              </div>
+              <div class="breakdown-row">
+                <span>Stage Reached</span>
+                <strong id="gameover-stage">1</strong>
+              </div>
+              <div class="breakdown-row">
+                <span>Medal Earned</span>
+                <strong id="gameover-medal">NONE</strong>
+              </div>
+              <div class="breakdown-row total">
+                <span>Final Score</span>
+                <strong id="gameover-score">0</strong>
+              </div>
+            </div>
+
+            <div class="modal-btn-row">
+              <button type="button" class="primary-btn" id="btn-play-again">
+                INSTANT RESTART ↻
+              </button>
+              <button type="button" class="secondary-btn" id="btn-change-nick">
+                NICKNAME
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Global Leaderboard & Milestones Sidebar / Drawer -->
+      <aside class="leaderboard-panel" id="leaderboard-panel" aria-label="Global Leaderboard">
+        <div class="panel-header">
+          <div>
+            <span class="local-pill offline" id="panel-status-pill">OFFLINE</span>
+            <h3>GLOBAL LEADERBOARD</h3>
+          </div>
+          <button
+            type="button"
+            class="close-drawer-btn"
+            id="btn-close-leaderboard"
+            aria-label="Close leaderboard"
+          >
+            ✕
+          </button>
+        </div>
+
+        <p class="storage-note" id="panel-storage-note">
+          Connecting to Firebase Anonymous Auth &amp; Cloud Firestore...
+        </p>
+
+        <div class="best-card">
+          <div>
+            <div class="best-card-label">YOUR PERSONAL BEST</div>
+            <div class="best-card-score" id="panel-personal-best">0</div>
+          </div>
+          <div class="best-card-medal" id="panel-personal-medal">—</div>
+        </div>
+
+        <div class="milestones-section">
+          <h4>SCORE MILESTONES &amp; MEDALS</h4>
+          <ul class="milestone-list" id="milestone-list"></ul>
+        </div>
+
+        <div class="scores-section">
+          <div class="scores-head">
+            <h4>TOP 10 PLAYERS</h4>
+            <span class="uid-tag" id="panel-uid-tag"></span>
+          </div>
+          <ol class="leaderboard-list" id="leaderboard-list"></ol>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

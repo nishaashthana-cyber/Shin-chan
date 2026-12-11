@@ -1,0 +1,27 @@
+# Dependencies & package caches
+node_modules/
+.pnpm-store/
+
+# Environment & local secrets
+.env
+.env.*
+*.local
+*.pem
+*.key
+*serviceAccount*.json
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+firebase-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors & build outputs
+.vscode/
+.idea/
+.firebase/
+dist/
+build/
+coverage/
